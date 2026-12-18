@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt      # NumPy and pytest only: no hardware, no network
+      - run: pytest -q
+      - name: The shipped model passes its gate on people it never saw
+        run: python intambwe.py evaluate motion.json model.json --gate 0.85 | tee metrics.json
+      - name: The device on a link that loses one packet in five
+        run: python intambwe.py simulate motion.json model.json 9 --report-seconds 60 --loss 0.2 | tee simulation.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-check
+          path: |
+            metrics.json
+            simulation.txt
+          retention-days: 7
